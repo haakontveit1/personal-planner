@@ -1,53 +1,42 @@
 // TaskItem — a single task row in any list.
-// Tapping the checkbox toggles completion with haptic + (later) sound feedback.
-// Tapping the row opens the task detail screen.
+// Animations are stubbed out with plain RN Animated for now (Expo Go SDK 54
+// does not ship a compatible Reanimated native module). Real spring animations
+// will be wired in once we move to a development build.
 
-import { TouchableOpacity, View, Text, StyleSheet } from 'react-native';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
-} from 'react-native-reanimated';
+import { useRef } from 'react';
+import { TouchableOpacity, View, Text, StyleSheet, Animated } from 'react-native';
 
 import { completeTask, uncompleteTask } from '@/lib/data/tasks';
 import { hapticTaskComplete, hapticTaskUndo } from '@/lib/haptics';
 import type { Task } from '@/lib/data/models';
-import { Colors, Spacing, BorderRadius, Typography, Spring } from '@/constants/theme';
+import { Colors, Spacing, BorderRadius, Typography } from '@/constants/theme';
 
 interface TaskItemProps {
   task: Task;
-  onToggleComplete: () => void; // called after status changes so the parent can reload
+  onToggleComplete: () => void;
   onPress: () => void;
 }
 
 export default function TaskItem({ task, onToggleComplete, onPress }: TaskItemProps) {
   const isDone = task.status === 'completed';
 
-  // Scale animation on the checkbox when tapped
-  const checkScale = useSharedValue(1);
-  const animatedCheck = useAnimatedStyle(() => ({
-    transform: [{ scale: checkScale.value }],
-  }));
-
-  // Fade the title text when completed
-  const titleOpacity = useSharedValue(isDone ? 0.4 : 1);
-  const animatedTitle = useAnimatedStyle(() => ({
-    opacity: withTiming(titleOpacity.value, { duration: 200 }),
-  }));
+  // Simple scale bounce on the checkbox using React Native's built-in Animated
+  const checkScale = useRef(new Animated.Value(1)).current;
+  const titleOpacity = useRef(new Animated.Value(isDone ? 0.4 : 1)).current;
 
   async function handleToggle() {
-    // Animate the checkbox
-    checkScale.value = withSpring(0.8, Spring.snappy, () => {
-      checkScale.value = withSpring(1, Spring.bouncy);
-    });
+    // Quick squish-and-bounce on the checkbox
+    Animated.sequence([
+      Animated.timing(checkScale, { toValue: 0.75, duration: 80, useNativeDriver: true }),
+      Animated.spring(checkScale, { toValue: 1, useNativeDriver: true }),
+    ]).start();
 
     if (isDone) {
-      titleOpacity.value = 1;
+      Animated.timing(titleOpacity, { toValue: 1, duration: 200, useNativeDriver: true }).start();
       await hapticTaskUndo();
       await uncompleteTask(task.id);
     } else {
-      titleOpacity.value = 0.4;
+      Animated.timing(titleOpacity, { toValue: 0.4, duration: 200, useNativeDriver: true }).start();
       await hapticTaskComplete();
       await completeTask(task.id);
     }
@@ -56,14 +45,16 @@ export default function TaskItem({ task, onToggleComplete, onPress }: TaskItemPr
   }
 
   return (
-    <TouchableOpacity
-      style={styles.row}
-      onPress={onPress}
-      activeOpacity={0.7}
-    >
+    <TouchableOpacity style={styles.row} onPress={onPress} activeOpacity={0.7}>
       {/* Checkbox */}
-      <TouchableOpacity onPress={handleToggle} hitSlop={12} style={styles.checkHit}>
-        <Animated.View style={[styles.checkbox, isDone && styles.checkboxDone, animatedCheck]}>
+      <TouchableOpacity onPress={handleToggle} hitSlop={12}>
+        <Animated.View
+          style={[
+            styles.checkbox,
+            isDone && styles.checkboxDone,
+            { transform: [{ scale: checkScale }] },
+          ]}
+        >
           {isDone && <Text style={styles.checkmark}>✓</Text>}
         </Animated.View>
       </TouchableOpacity>
@@ -71,15 +62,13 @@ export default function TaskItem({ task, onToggleComplete, onPress }: TaskItemPr
       {/* Text */}
       <View style={styles.textBlock}>
         <Animated.Text
-          style={[styles.title, isDone && styles.titleDone, animatedTitle]}
+          style={[styles.title, isDone && styles.titleDone, { opacity: titleOpacity }]}
           numberOfLines={2}
         >
           {task.title}
         </Animated.Text>
         {task.notes ? (
-          <Text style={styles.notes} numberOfLines={1}>
-            {task.notes}
-          </Text>
+          <Text style={styles.notes} numberOfLines={1}>{task.notes}</Text>
         ) : null}
         {task.dueTime ? (
           <Text style={styles.meta}>{task.dueTime}</Text>
@@ -92,7 +81,6 @@ export default function TaskItem({ task, onToggleComplete, onPress }: TaskItemPr
   );
 }
 
-// Map category names to their colors from the theme
 function categoryColor(category: Task['category']): string {
   const map: Record<Task['category'], string> = {
     meals: Colors.categoryMeals,
@@ -116,9 +104,6 @@ const styles = StyleSheet.create({
     padding: Spacing.md,
     marginBottom: Spacing.sm,
     gap: Spacing.md,
-  },
-  checkHit: {
-    // Larger touch area around the checkbox
   },
   checkbox: {
     width: 24,
