@@ -1,5 +1,4 @@
-// Root layout — wraps the entire app.
-// This is where we initialize the database and set up gesture/safe-area providers.
+// Root layout — database init, gesture/safe-area providers, and screen registry.
 
 import { useEffect, useState } from 'react';
 import { View, ActivityIndicator, StyleSheet } from 'react-native';
@@ -15,13 +14,10 @@ export default function RootLayout() {
   const [dbReady, setDbReady] = useState(false);
 
   useEffect(() => {
-    // Initialize the SQLite database before rendering any screens.
-    // This ensures tables exist before any data operations run.
     openDatabase()
       .then(() => setDbReady(true))
       .catch((err) => {
         console.error('[db] Failed to open database:', err);
-        // Still mark ready so the app renders — data ops will fail gracefully.
         setDbReady(true);
       });
   }, []);
@@ -44,19 +40,17 @@ export default function RootLayout() {
             headerTintColor: Colors.textPrimary,
             headerTitleStyle: { fontWeight: '600' },
             contentStyle: { backgroundColor: Colors.background },
-            // No animation on the root stack — tabs handle their own transitions
             animation: 'fade',
           }}
         >
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen
-            name="task/[id]"
-            options={{ title: 'Task', presentation: 'card' }}
-          />
-          <Stack.Screen
-            name="task/new"
-            options={{ title: 'New Task', presentation: 'modal' }}
-          />
+          <Stack.Screen name="task/[id]"  options={{ title: 'Task',     presentation: 'card' }} />
+          <Stack.Screen name="task/new"   options={{ title: 'New Task', presentation: 'modal' }} />
+          <Stack.Screen name="work/index"      options={{ title: 'Work',       headerShown: false }} />
+          <Stack.Screen name="afterwork/index" options={{ title: 'Afterwork',  headerShown: false }} />
+          <Stack.Screen name="growth/braindump" options={{ title: 'Brain Dump', headerShown: false }} />
+          <Stack.Screen name="growth/journal"   options={{ title: 'Journal',    headerShown: false }} />
+          <Stack.Screen name="growth/planner"   options={{ title: 'Planner',    headerShown: false }} />
         </Stack>
       </SafeAreaProvider>
     </GestureHandlerRootView>
